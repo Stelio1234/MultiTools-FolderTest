@@ -44,3 +44,27 @@ jobs:
           echo "ID=$ID" >> "$GITHUB_ENV"
           xcodebuild test -project ModDock.xcodeproj -scheme ModDock -destination "id=$ID" -derivedDataPath testbuild 2>&1 \
             | grep -E "error:|warning: .*App/|Test Case|Executed|\*\* TEST|failed" 
+      # Add [shots] to a commit message to print small screenshots into the log.
+      - name: Take screenshots
+        if: contains(github.event.head_commit.message, '[shots]')
+        run: |
+          APP=testbuild/Build/Products/Debug-iphonesimulator/ModDock.app
+          BUNDLE=xyz.themultitools.moddock
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" "$APP"
+          shot() {
+            NAME=$1; WAIT=$2; shift 2
+            xcrun simctl terminate "$ID" $BUNDLE 2>/dev/null || true
+            xcrun simctl launch "$ID" $BUNDLE "$@"
+            sleep "$WAIT"
+            xcrun simctl io "$ID" screenshot "$NAME.png"
+            sips -Z 1000 -s format jpeg -s formatOptions 55 "$NAME.png" --out "$NAME.jpg" >/dev/null
+            echo "SHOT-BEGIN $NAME"; base64 -b 200 -i "$NAME.jpg"; echo "SHOT-END"
+          }
+          shot empty 12
+          shot instances 45 -shotSeed YES
+          shot discover 25 -shotTab discover
+          shot mod 25 -shotProject iris
+          shot pack 25 -shotProject fabulously-optimized
+          shot settings 8 -shotTab settings
