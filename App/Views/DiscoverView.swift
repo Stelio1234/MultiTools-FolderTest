@@ -113,35 +113,43 @@ struct DiscoverView: View {
     }
 
     private var heroPager: some View {
-        TabView(selection: $hero) {
-            ForEach(Array(model.featured.enumerated()), id: \.element.id) { index, hit in
-                ZStack(alignment: .bottomLeading) {
-                    RemoteImage(url: model.covers[hit.id] ?? hit.art)
-                    CoverFade()
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .bottom, spacing: 14) {
-                            ProjectIcon(url: hit.iconUrl)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(hit.title).font(.title.bold()).lineLimit(2).minimumScaleFactor(0.75)
-                                Text("\(hit.downloads.short) downloads").font(.subheadline)
-                            }
-                        }
-                        Text(hit.description).lineLimit(2).font(.callout)
-                        HStack(spacing: 10) {
-                            NavigationLink(value: hit) { Text(kind == .mod ? "See the mod" : "See the modpack") }.buttonStyle(PrimaryButton())
-                            Button { withAnimation { hero = (index + 1) % model.featured.count } } label: {
-                                Image(systemName: "chevron.right").frame(width: 50)
-                            }
-                            .buttonStyle(SecondaryButton()).frame(width: 50).accessibilityLabel("Next featured")
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .tag(index)
+        let index = min(hero, model.featured.count - 1)
+        let hit = model.featured[index]
+        return ZStack(alignment: .bottomLeading) {
+            ZStack {
+                RemoteImage(url: model.covers[hit.id] ?? hit.art)
+                CoverFade()
             }
+            .id(hit.id).transition(.opacity)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .bottom, spacing: 14) {
+                    ProjectIcon(url: hit.iconUrl)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(hit.title).font(.title.bold()).lineLimit(2).minimumScaleFactor(0.75)
+                        Text("\(hit.downloads.short) downloads").font(.subheadline)
+                    }
+                }
+                Text(hit.description).lineLimit(2).font(.callout)
+                HStack(spacing: 10) {
+                    NavigationLink(value: hit) { Text(kind == .mod ? "See the mod" : "See the modpack") }.buttonStyle(PrimaryButton())
+                    Button { moveHero(by: 1) } label: { Image(systemName: "chevron.right").frame(width: 50) }
+                        .buttonStyle(SecondaryButton()).frame(width: 50).accessibilityLabel("Next featured")
+                }
+            }
+            .padding(.horizontal, 20)
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
         .frame(height: 440)
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
+            let sideways = drag.translation.width
+            if abs(sideways) > 50, abs(sideways) > abs(drag.translation.height) * 1.5 { moveHero(by: sideways < 0 ? 1 : -1) }
+        })
+    }
+
+    private func moveHero(by step: Int) {
+        let count = model.featured.count
+        guard count > 0 else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { hero = (min(hero, count - 1) + step + count) % count }
     }
 
     private var controls: some View {
